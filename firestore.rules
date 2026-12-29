@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function small() { return request.resource.size() < 60000; }
+
+    // Setiap kelas = rooms/{kode}. Daftar kelas tidak bisa dilihat; hanya yang tahu kodenya bisa masuk.
+    match /rooms/{code} {
+      allow read, write: if false;
+
+      match /meta/{doc} {
+        allow get: if signedIn();
+        allow create: if signedIn() && doc == 'info' && request.resource.data.by == request.auth.uid;
+        allow update, delete, list: if false;
+      }
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == uid && small();
+      }
+      match /scores/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == uid && small();
+      }
+      match /battles/{bid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.by == request.auth.uid && small();
+        allow update, delete: if false;
+      }
+      match /plan/{pid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && pid == 'main' && small();
+      }
+    }
+  }
+}
