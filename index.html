@@ -277,13 +277,14 @@ details.sec[open]>summary::after{content:"–"}
  <p class="mut">Atur musik fokus, simpan cadangan progres, dan pasang aplikasi.</p>
  <div class="setg">
   <div class="card"><h3>🎵 Musik & suara</h3><div id="setAudio"></div></div>
-  <div class="card"><h3>💾 Cadangan & pindah perangkat</h3><p class="small mut" style="margin-top:0">Progres tersimpan di browser ini saja. Salin kode cadangan untuk dipindahkan ke HP/laptop lain atau sebagai jaga-jaga.</p>
+  <div class="card" id="syncCard"><h3>🔄 Sinkron HP ↔ laptop</h3><div id="syncBox"><p class="small mut">Memuat…</p></div></div>
+  <div class="card"><h3>💾 Cadangan manual</h3><p class="small mut" style="margin-top:0">Simpan kode cadangan sebagai jaga-jaga. Untuk memakai HP dan laptop bergantian, lebih praktis pakai Sinkron di atas.</p>
    <p><button class="btn p" id="bkCopy">Salin kode cadangan</button> <span id="bkMsg" class="small mut"></span></p>
    <textarea id="bkOut" rows="3" style="width:100%" readonly hidden></textarea>
    <h4 style="margin:14px 0 6px">Pulihkan dari kode</h4><textarea id="bkIn" rows="3" style="width:100%" placeholder="Tempel kode cadangan di sini"></textarea>
    <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="bkImp">Pulihkan</button><label class="btn" style="display:inline-flex;align-items:center">Pilih file…<input type="file" id="bkFile" accept=".txt,.json,text/plain,application/json" hidden></label><span id="bkImpMsg" class="small mut"></span></p></div>
   <div class="card"><h3>📲 Pasang sebagai aplikasi</h3><div id="appBox"><p class="mut" style="margin-top:0"><b>HP:</b> buka link app di Chrome/Safari → menu ⋮ atau Bagikan → <i>Tambahkan ke Layar Utama</i>.</p><p class="mut"><b>Laptop:</b> buka di Chrome atau Edge → klik ikon <i>Install</i> (⊕) di ujung kanan kolom alamat, atau menu ⋮ → <i>Cast, save, and share → Install page as app</i>.</p><p id="pwaBtnWrap" hidden><button class="btn p" id="pwaBtn">Pasang aplikasi sekarang</button></p></div></div>
-  <div class="card"><h3>🗑️ Hapus semua data</h3><p class="small mut" style="margin-top:0">Menghapus seluruh progres di browser ini. Tidak bisa dikembalikan kecuali kamu punya kode cadangan.</p><p><button class="btn" id="reset2">Hapus semua data</button> <span id="reset2Msg" class="small mut"></span></p></div>
+  <div class="card"><h3>🗑️ Hapus semua data</h3><p class="small mut" style="margin-top:0">Menghapus seluruh progres di browser ini. Kalau Sinkron aktif, progres di perangkat lain yang tersambung juga ikut terhapus. Tidak bisa dikembalikan kecuali kamu punya kode cadangan.</p><p><button class="btn" id="reset2">Hapus semua data</button> <span id="reset2Msg" class="small mut"></span></p></div>
  </div>
 </section>
 <style>
@@ -625,7 +626,7 @@ const KEY="acadeng-v1";
 let S={goal:null,xp:0,streak:0,last:"",tests:[],skill:{},lessons:{},types:{},ex:"ielts"};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
 S.types=S.types||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.SYNC&&SYNC.dirty()};
 const ds=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const today=()=>ds(new Date());
 const sample=(a,n)=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).slice(0,n).map(x=>x[1]);
@@ -945,7 +946,7 @@ async function appBox(){try{const d=await claude.use("desktop");if(!d||!d.instal
  if(st==="available"){$("#appBox").insertAdjacentHTML("afterbegin",`<p><button class="btn p" id="dInst">Pasang aplikasi desktop</button></p>`);$("#dInst").onclick=()=>d.install.request()}
  else if(st==="installed"&&d.install.open){$("#appBox").insertAdjacentHTML("afterbegin",`<p><button class="btn p" id="dOpen">Buka aplikasi desktop</button></p>`);$("#dOpen").onclick=()=>d.install.open()}}catch(e){}}
 
-window.APP={state:()=>S,save,esc,speak,touch,today,ds,quiz,ITEMS,IKEY,ekey,CO,TYPE,EX,timerCtl,mmss,norm,gapOK};
+window.APP={state:()=>S,replace:(o,re)=>{const sq=S.squad;S=Object.assign({goal:null,xp:0,streak:0,last:"",tests:[],skill:{},lessons:{},types:{},ex:"ielts"},o);if(sq)S.squad=sq;else delete S.squad;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}stats();window.GAME&&GAME.side();if(re)show(location.hash.slice(1))},save,esc,speak,touch,today,ds,quiz,ITEMS,IKEY,ekey,CO,TYPE,EX,timerCtl,mmss,norm,gapOK};
 /* ---------- routing & events ---------- */
 $("#nav").innerHTML=GROUPS.map(([g,items])=>`<div class="ng">${g}</div>`+items.map(([id,t])=>`<a href="#${id}" data-go="${id}">${svg(id)}<span>${t}</span>${id==="flash"||id==="errlog"?`<span class="cnt"></span>`:""}</a>`).join("")).join("");
 $("#bnav").innerHTML=[["home","Beranda"],["visual","Materi"],["practice","Latihan"],["tryout","Tes"],["eval","Progres"]].map(([id,t])=>`<a href="#${id}" data-go="${id}">${svg(id)}<span>${t}</span></a>`).join("");
@@ -972,12 +973,13 @@ stats();show(location.hash.slice(1));
 </script>
 <script src="tryout.js"></script>
 <script src="materi.js"></script>
-<script src="firebase-config.js"></script><script src="fb.js"></script><script src="squad.js"></script>
+<script src="firebase-config.js"></script><script src="fb.js"></script><script src="squad.js"></script><script src="sync.js"></script>
 <script src="gamify.js"></script>
 <script src="lesson-data.js"></script>
 <script src="lesson-audio.js"></script>
 <script src="lessons.js"></script>
 <script>
+if(location.hash==="#settings"&&window.GAME&&GAME.settings)GAME.settings(document.getElementById("setAudio"));
 /* PWA: pasang sebagai aplikasi + bisa dibuka offline */
 let _pwaEvt=null;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();_pwaEvt=e;const w=document.getElementById("pwaBtnWrap");if(w)w.hidden=false});

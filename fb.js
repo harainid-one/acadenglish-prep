@@ -16,6 +16,9 @@ window.FB_READY=(async()=>{
     onSnapshot:(cb,eb)=>r.onSnapshot(s=>cb({exists:s.exists,data:()=>s.data()}),eb)}}}}
  async function exists(code){try{const s=await fs.collection("rooms").doc(code).collection("meta").doc("info").get();return s.exists}catch(e){return false}}
  async function create(code,by){await fs.collection("rooms").doc(code).collection("meta").doc("info").set({created:Date.now(),by})}
- return{uid,room,exists,create}})();
+ const sdoc=c=>fs.collection("sync").doc(c);
+ const sync={get:async c=>{const s=await sdoc(c).get();return s.exists?s.data():null},set:(c,o)=>sdoc(c).set(o),
+  watch:(c,cb,eb)=>sdoc(c).onSnapshot(s=>cb(s.exists?s.data():null),eb)};
+ return{uid,room,exists,create,sync}})();
 window.FB_READY.catch(e=>console.warn("Firebase",e));
 })();
